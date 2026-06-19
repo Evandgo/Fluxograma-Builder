@@ -1,0 +1,1530 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Construtor de Fluxogramas</title>
+<style>
+  :root{
+    --bg:#EEF0F7;
+    --canvas-bg:
+      radial-gradient(circle at 1px 1px, #DDE1F1 1.4px, transparent 1.4px);
+    --canvas-base:#F8F9FD;
+    --ink:#161827;
+    --ink-soft:#5B5E76;
+    --ink-faint:#9396AC;
+    --line:#D7DAEA;
+    --panel:#FFFFFF;
+    --node-bg:#EFF2FD;
+    --node-border:#C9D0F0;
+    --badge-a:#3D4FD9;
+    --badge-b:#262F8F;
+    --decision-a:#2453D9;
+    --decision-b:#16307A;
+    --terminal-a:#0E8C6A;
+    --terminal-b:#0A6249;
+    --danger:#D8285A;
+    --danger-bg:#FCE7ED;
+    --success:#1F9D55;
+    --success-bg:#E5F6EC;
+    --radius:14px;
+    --shadow:0 6px 18px rgba(22,24,39,0.08);
+    --shadow-lg:0 14px 34px rgba(22,24,39,0.18);
+  }
+  *{box-sizing:border-box;}
+  html,body{height:100%;}
+  body{
+    margin:0;
+    font-family:-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    color:var(--ink);
+    background:var(--bg);
+    overflow:hidden;
+  }
+  #app{display:flex;flex-direction:column;height:100vh;}
+
+  /* ---------- topbar ---------- */
+  #topbar{
+    display:flex;align-items:center;gap:18px;
+    padding:12px 20px;
+    background:linear-gradient(120deg,#161227,#241A45);
+    color:#fff;
+    flex:0 0 auto;
+    box-shadow:0 2px 14px rgba(0,0,0,.25);
+    z-index:50;
+  }
+  .titles{display:flex;flex-direction:column;line-height:1.15;min-width:0;}
+  .titles input{
+    background:transparent;border:none;color:#fff;font-weight:800;
+    font-size:16px;letter-spacing:.3px;padding:2px 4px;border-radius:6px;
+    width:280px; max-width:40vw;
+  }
+  .titles input.sub{font-weight:500;font-size:11.5px;color:#C7C9E6;text-transform:uppercase;letter-spacing:1px;}
+  .titles input:hover,.titles input:focus{background:rgba(255,255,255,.08);outline:none;}
+  #topbar .spacer{flex:1;}
+  .top-actions{display:flex;gap:8px;}
+  .btn{
+    appearance:none;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.06);
+    color:#fff;border-radius:9px;padding:8px 12px;font-size:12.5px;font-weight:600;
+    display:flex;align-items:center;gap:6px;cursor:pointer;white-space:nowrap;
+    transition:background .15s,transform .1s;
+  }
+  .btn:hover{background:rgba(255,255,255,.16);}
+  .btn:active{transform:translateY(1px);}
+  .btn svg{width:14px;height:14px;flex:0 0 auto;}
+  .btn.primary{background:linear-gradient(135deg,var(--badge-a),var(--badge-b));border-color:transparent;}
+  .btn.primary:hover{filter:brightness(1.08);}
+  .btn.danger-ghost{border-color:rgba(216,40,90,.4);color:#FFC9D7;}
+  .btn.danger-ghost:hover{background:rgba(216,40,90,.18);}
+  #save-indicator{font-size:11px;color:#9CA1D6;display:flex;align-items:center;gap:5px;min-width:90px;}
+  #save-indicator .dot{width:6px;height:6px;border-radius:50%;background:#5BD89A;}
+
+  /* ---------- main layout ---------- */
+  #main{flex:1;display:flex;min-height:0;}
+
+  /* ---------- left toolbar ---------- */
+  #toolbar{
+    width:170px;flex:0 0 auto;background:var(--panel);
+    border-right:1px solid var(--line);
+    padding:16px 12px;display:flex;flex-direction:column;gap:6px;
+    overflow-y:auto;
+  }
+  .tool-group-label{
+    font-size:10.5px;font-weight:800;color:var(--ink-faint);text-transform:uppercase;
+    letter-spacing:1px;margin:10px 4px 2px;
+  }
+  .tool-btn{
+    display:flex;align-items:center;gap:10px;
+    border:1px solid transparent;background:transparent;
+    padding:9px 10px;border-radius:10px;cursor:pointer;
+    font-size:12.5px;font-weight:600;color:var(--ink);text-align:left;width:100%;
+    transition:background .12s,border-color .12s;
+  }
+  .tool-btn:hover{background:#F1F3FC;}
+  .tool-btn.active{background:#E7EAFA;border-color:var(--node-border);}
+  .tool-btn .ic{
+    width:26px;height:26px;border-radius:7px;flex:0 0 auto;
+    display:flex;align-items:center;justify-content:center;
+    background:#EFF2FD;border:1px solid var(--node-border);
+  }
+  .tool-btn .ic svg{width:14px;height:14px;color:var(--badge-b);}
+  .tool-btn.connect-on{background:linear-gradient(135deg,var(--badge-a),var(--badge-b));color:#fff;}
+  .tool-btn.connect-on .ic{background:rgba(255,255,255,.18);border-color:transparent;}
+  .tool-btn.connect-on .ic svg{color:#fff;}
+  .hint-box{
+    margin-top:auto;background:#F6F7FD;border:1px dashed var(--node-border);
+    border-radius:10px;padding:10px 11px;font-size:11.2px;color:var(--ink-soft);line-height:1.55;
+  }
+  .hint-box b{color:var(--ink);}
+
+  /* ---------- canvas area ---------- */
+  #canvas-wrapper{
+    flex:1;overflow:auto;position:relative;
+    background-color:var(--canvas-base);
+    background-image:var(--canvas-bg);
+    background-size:18px 18px;
+  }
+  #canvas{
+    position:relative;
+  }
+  .stage-band{
+    position:absolute;left:0;right:0;
+    border-top:1px solid rgba(255,255,255,.5);
+    box-shadow:inset 0 -1px 0 rgba(0,0,0,.04);
+    z-index:1;
+  }
+  .stage-label{
+    position:absolute;left:0;top:0;bottom:0;width:300px;
+    color:#fff;padding:18px 20px;display:flex;flex-direction:column;gap:6px;
+    border-radius:0 18px 18px 0;
+  }
+  .stage-label .badge-num{
+    min-width:40px;min-height:36px;padding:5px 8px;border-radius:10px;background:rgba(255,255,255,.16);
+    display:flex;flex-direction:column;align-items:center;justify-content:center;
+    font-weight:800;font-size:11.5px;line-height:1.25;text-align:center;white-space:nowrap;
+    border:1px solid rgba(255,255,255,.3);
+  }
+  .stage-label .row1{display:flex;align-items:center;gap:10px;}
+  .stage-label .stage-title{
+    font-weight:800;font-size:16px;letter-spacing:.4px;text-transform:uppercase;
+    background:transparent;border:none;color:#fff;padding:2px 4px;border-radius:6px;width:100%;
+  }
+  .stage-label .stage-title:hover,.stage-label .stage-title:focus{background:rgba(255,255,255,.14);outline:none;}
+  .stage-label .icon-wrap{
+    margin-top:2px;width:46px;height:46px;border-radius:50%;border:1.5px solid rgba(255,255,255,.55);
+    display:flex;align-items:center;justify-content:center;cursor:pointer;flex:0 0 auto;
+  }
+  .stage-label .icon-wrap svg{width:22px;height:22px;}
+  .stage-label .stage-desc{
+    font-size:11.5px;line-height:1.5;color:rgba(255,255,255,.85);
+    background:transparent;border:none;resize:none;width:100%;font-family:inherit;
+    padding:2px 4px;border-radius:6px;
+  }
+  .stage-label .stage-desc:hover,.stage-label .stage-desc:focus{background:rgba(255,255,255,.12);outline:none;}
+  .stage-controls{
+    position:absolute;right:8px;top:8px;display:flex;gap:4px;opacity:0;
+    transition:opacity .12s;z-index:5;
+  }
+  .stage-band:hover .stage-controls{opacity:1;}
+  .micro-btn{
+    width:24px;height:24px;border-radius:7px;border:1px solid var(--line);background:#fff;
+    display:flex;align-items:center;justify-content:center;cursor:pointer;box-shadow:var(--shadow);
+  }
+  .micro-btn svg{width:12px;height:12px;color:var(--ink-soft);}
+  .micro-btn:hover{background:#F5F6FC;}
+  .stage-resize-handle{
+    position:absolute;left:0;right:0;bottom:-4px;height:8px;cursor:ns-resize;z-index:6;
+  }
+  .stage-color-input{
+    position:absolute;width:0;height:0;opacity:0;pointer-events:none;
+  }
+
+  svg#edges-layer{position:absolute;left:0;top:0;overflow:visible;pointer-events:none;z-index:2;}
+  .edge-hit{fill:none;stroke:transparent;stroke-width:16px;cursor:pointer;pointer-events:stroke;}
+  .edge-path{fill:none;stroke-width:2.25px;pointer-events:none;}
+  .edge-path.selected{stroke-width:3.25px;}
+  .edge-label-fo{overflow:visible;}
+  .edge-label{
+    display:inline-flex;align-items:center;font-size:10.5px;font-weight:700;
+    padding:2px 7px;border-radius:999px;border:1px solid var(--line);background:#fff;
+    box-shadow:var(--shadow);white-space:nowrap;color:var(--ink-soft);
+  }
+  .edge-label.sim{color:#0B7A3B;border-color:#9FE0BB;background:var(--success-bg);}
+  .edge-label.nao{color:#A4133F;border-color:#F1A8C0;background:var(--danger-bg);}
+
+  .fc-node{
+    position:absolute;cursor:grab;user-select:none;z-index:3;
+  }
+  .fc-node:active{cursor:grabbing;}
+  .fc-node .badge{
+    position:absolute;top:-11px;left:14px;min-width:26px;height:22px;padding:0 6px;
+    border-radius:7px;background:linear-gradient(135deg,var(--badge-a),var(--badge-b));
+    color:#fff;font-size:11px;font-weight:800;display:flex;align-items:center;justify-content:center;
+    box-shadow:0 3px 8px rgba(38,47,143,.35);
+  }
+  .process-box{
+    width:100%;height:100%;background:var(--node-bg);border:1.5px solid var(--node-border);
+    border-radius:12px;padding:14px 14px 12px;box-shadow:var(--shadow);
+    border-left:5px solid var(--badge-b);
+  }
+  .process-box .ttl{
+    font-weight:800;font-size:12.6px;line-height:1.32;margin-bottom:5px;outline:none;
+    border-radius:5px;
+  }
+  .process-box .desc{
+    font-size:11px;line-height:1.45;color:var(--ink-soft);outline:none;border-radius:5px;
+  }
+  .fc-node[data-type="process"]:hover .process-box{border-color:var(--badge-a);}
+
+  .terminal-box{
+    width:100%;height:100%;border-radius:999px;
+    background:linear-gradient(135deg,var(--terminal-a),var(--terminal-b));
+    color:#fff;display:flex;align-items:center;justify-content:center;
+    font-weight:800;font-size:12.5px;text-align:center;padding:8px 14px;box-shadow:var(--shadow);
+    outline:none;
+  }
+
+  .decision-box{
+    width:100%;height:100%;position:relative;
+  }
+  .decision-diamond{
+    position:absolute;inset:0;
+    background:linear-gradient(135deg,var(--decision-a),var(--decision-b));
+    transform:rotate(45deg);border-radius:14px;box-shadow:var(--shadow);
+  }
+  .decision-content{
+    position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+    text-align:center;padding:20%;
+  }
+  .decision-content .ttl{
+    color:#fff;font-weight:800;font-size:11.5px;line-height:1.28;outline:none;border-radius:5px;
+  }
+
+  .fc-node.selected .process-box{outline:2.5px solid var(--badge-a);outline-offset:2px;}
+  .fc-node.selected .decision-diamond{outline:2.5px solid var(--badge-a);outline-offset:3px;}
+  .fc-node.selected .terminal-box{outline:2.5px solid var(--badge-a);outline-offset:2px;}
+  .fc-node.connect-source .process-box,
+  .fc-node.connect-source .terminal-box{outline:2.5px solid var(--success);outline-offset:2px;}
+  .fc-node.connect-source .decision-diamond{outline:2.5px solid var(--success);outline-offset:3px;}
+  .fc-node.connect-target-hover .process-box,
+  .fc-node.connect-target-hover .terminal-box{outline:2.5px dashed var(--badge-a);outline-offset:3px;background:#E4E8FC;}
+  .fc-node.connect-target-hover .decision-diamond{outline:2.5px dashed var(--badge-a);outline-offset:4px;}
+  body.connect-mode .fc-node{cursor:crosshair;}
+  body.connect-mode .fc-node:active{cursor:crosshair;}
+
+  .conn-handle{
+    position:absolute;width:15px;height:15px;border-radius:50%;
+    background:#fff;border:2.5px solid var(--badge-a);
+    display:none;cursor:crosshair;z-index:26;
+    box-shadow:0 2px 6px rgba(38,47,143,.35);
+  }
+  .conn-handle.top{top:-8px;left:50%;margin-left:-7.5px;}
+  .conn-handle.bottom{bottom:-8px;left:50%;margin-left:-7.5px;}
+  .conn-handle.left{left:-8px;top:50%;margin-top:-7.5px;}
+  .conn-handle.right{right:-8px;top:50%;margin-top:-7.5px;}
+  .conn-handle:hover{background:var(--badge-a);transform:scale(1.2);}
+  body.connect-mode .fc-node:hover .conn-handle,
+  body.connect-mode .fc-node.connect-source .conn-handle{display:block;}
+
+  .floating-panel{
+    position:fixed;z-index:300;background:#1C1E33;color:#fff;border-radius:12px;
+    padding:13px;min-width:230px;box-shadow:var(--shadow-lg);font-size:12.5px;
+  }
+  .floating-panel .fp-msg{font-size:12.5px;line-height:1.5;margin-bottom:11px;max-width:240px;}
+  .floating-panel .fp-label{font-size:11px;color:#C7C9E6;margin-bottom:6px;}
+  .floating-panel input[type=text]{
+    width:100%;padding:8px 10px;border-radius:7px;border:1px solid rgba(255,255,255,.22);
+    background:rgba(255,255,255,.08);color:#fff;font-size:12.5px;margin-bottom:11px;outline:none;
+    font-family:inherit;
+  }
+  .floating-panel input[type=text]:focus{border-color:var(--badge-a);}
+  .floating-panel .fp-row{display:flex;gap:8px;justify-content:flex-end;}
+  .floating-panel button{
+    border:none;border-radius:7px;padding:7px 12px;font-size:11.5px;font-weight:700;cursor:pointer;
+    font-family:inherit;
+  }
+  .floating-panel button.fp-cancel{background:transparent;border:1px solid rgba(255,255,255,.25);color:#fff;}
+  .floating-panel button.fp-cancel:hover{background:rgba(255,255,255,.1);}
+  .floating-panel button.fp-confirm{background:var(--danger);color:#fff;}
+  .floating-panel button.fp-confirm:hover{filter:brightness(1.1);}
+  .floating-panel button.fp-ok{background:linear-gradient(135deg,var(--badge-a),var(--badge-b));color:#fff;}
+  .floating-panel button.fp-ok:hover{filter:brightness(1.1);}
+  .floating-backdrop{position:fixed;inset:0;z-index:299;}
+
+  .toast{
+    position:fixed;left:50%;bottom:26px;transform:translateX(-50%);
+    color:#fff;padding:11px 18px;border-radius:10px;font-size:12.5px;font-weight:600;
+    box-shadow:var(--shadow-lg);z-index:400;transition:opacity .3s;
+  }
+
+  .node-toolbar{
+    position:absolute;top:-40px;left:50%;transform:translateX(-50%);
+    display:flex;gap:4px;background:#1C1E33;padding:5px;border-radius:10px;
+    box-shadow:var(--shadow-lg);z-index:30;
+  }
+  .node-toolbar button{
+    width:26px;height:26px;border:none;border-radius:7px;background:transparent;
+    color:#E7E8F5;display:flex;align-items:center;justify-content:center;cursor:pointer;
+  }
+  .node-toolbar button:hover{background:rgba(255,255,255,.14);}
+  .node-toolbar button.del:hover{background:rgba(216,40,90,.35);}
+  .node-toolbar button svg{width:13px;height:13px;}
+  .node-toolbar input[type=color]{
+    width:26px;height:26px;border:none;padding:0;background:none;cursor:pointer;
+  }
+
+  .edge-toolbar{
+    position:absolute;display:flex;gap:4px;background:#1C1E33;padding:5px;border-radius:10px;
+    box-shadow:var(--shadow-lg);z-index:30;transform:translate(-50%,-50%);
+  }
+  .edge-toolbar button{
+    border:none;border-radius:7px;background:transparent;color:#E7E8F5;
+    padding:6px 9px;font-size:10.5px;font-weight:700;cursor:pointer;white-space:nowrap;
+  }
+  .edge-toolbar button:hover{background:rgba(255,255,255,.14);}
+  .edge-toolbar button.sim{color:#7FE3AC;}
+  .edge-toolbar button.nao{color:#FF93B5;}
+  .edge-toolbar button.del{color:#FF93B5;}
+  .edge-toolbar .sep{width:1px;background:rgba(255,255,255,.18);margin:2px 1px;}
+
+  #empty-canvas-tip{
+    position:absolute;left:50%;top:40px;transform:translateX(-50%);
+    color:var(--ink-faint);font-size:12.5px;background:#fff;border:1px dashed var(--node-border);
+    padding:8px 14px;border-radius:10px;
+  }
+
+  ::-webkit-scrollbar{width:11px;height:11px;}
+  ::-webkit-scrollbar-track{background:transparent;}
+  ::-webkit-scrollbar-thumb{background:#CBCFE6;border-radius:8px;border:3px solid var(--canvas-base);}
+  #toolbar::-webkit-scrollbar{width:7px;}
+
+  input[type=file]{display:none;}
+</style>
+</head>
+<body>
+<div id="app">
+
+  <div id="topbar">
+    <div class="titles">
+      <input id="doc-title" class="main" maxlength="60" />
+      <input id="doc-subtitle" class="sub" maxlength="80" />
+    </div>
+    <div class="spacer"></div>
+    <div id="save-indicator"><span class="dot"></span><span id="save-text">Salvo</span></div>
+    <div class="top-actions">
+      <button class="btn" id="btn-import" title="Abrir um arquivo .json salvo anteriormente">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+        Abrir
+      </button>
+      <button class="btn" id="btn-export-json" title="Baixar este fluxograma como arquivo .json">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+        Salvar
+      </button>
+      <button class="btn primary" id="btn-export-png" title="Exportar como imagem PNG">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="1.6"/><path d="M21 15l-5-5L5 21"/></svg>
+        Exportar PNG
+      </button>
+      <button class="btn danger-ghost" id="btn-clear" title="Apagar tudo e recomeçar">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/></svg>
+      </button>
+    </div>
+    <input type="file" id="file-input" accept="application/json" />
+  </div>
+
+  <div id="main">
+    <div id="toolbar">
+      <div class="tool-group-label">Adicionar</div>
+      <button class="tool-btn" id="add-stage">
+        <span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="6" height="16" rx="1.5"/><line x1="13" y1="8" x2="21" y2="8"/><line x1="13" y1="13" x2="21" y2="13"/><line x1="13" y1="18" x2="19" y2="18"/></svg></span>
+        Nova etapa
+      </button>
+      <button class="tool-btn" id="add-process">
+        <span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="6" width="16" height="12" rx="2"/></svg></span>
+        Passo
+      </button>
+      <button class="tool-btn" id="add-decision">
+        <span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6.5" y="6.5" width="11" height="11" rx="1.5" transform="rotate(45 12 12)"/></svg></span>
+        Decisão
+      </button>
+      <button class="tool-btn" id="add-terminal">
+        <span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="8" width="18" height="8" rx="4"/></svg></span>
+        Início / Fim
+      </button>
+
+      <div class="tool-group-label">Conexões</div>
+      <button class="tool-btn" id="toggle-connect">
+        <span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="M8 8l8 8"/></svg></span>
+        Conectar
+      </button>
+
+      <div class="tool-group-label">Selecionado</div>
+      <button class="tool-btn" id="dup-selected">
+        <span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg></span>
+        Duplicar
+      </button>
+      <button class="tool-btn" id="del-selected">
+        <span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg></span>
+        Excluir
+      </button>
+
+      <div class="hint-box">
+        <b>Dicas rápidas</b><br>
+        Arraste os cartões para mover. Duplo clique no texto para editar. Ative <b>Conectar</b> e arraste de um item até outro para ligá-los. Clique numa seta para nomeá-la (Sim / Não).
+      </div>
+    </div>
+
+    <div id="canvas-wrapper">
+      <div id="canvas">
+        <div id="stages-layer"></div>
+        <svg id="edges-layer">
+          <defs>
+            <marker id="arrow-default" markerWidth="9" markerHeight="9" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#8A8FB3"/></marker>
+            <marker id="arrow-selected" markerWidth="9" markerHeight="9" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#3D4FD9"/></marker>
+            <marker id="arrow-sim" markerWidth="9" markerHeight="9" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#1F9D55"/></marker>
+            <marker id="arrow-nao" markerWidth="9" markerHeight="9" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#D8285A"/></marker>
+          </defs>
+          <g id="edges-group"></g>
+          <g id="labels-group"></g>
+        </svg>
+        <div id="nodes-layer"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<script>
+(function(){
+  "use strict";
+
+  /* ============================= ICON LIBRARY ============================= */
+  const ICONS = {
+    clipboard:'<path d="M9 4h6a1 1 0 0 1 1 1v1H8V5a1 1 0 0 1 1-1Z" fill="none" stroke="currentColor" stroke-width="1.8"/><rect x="5" y="6" width="14" height="15" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M8.5 12.5l2 2 4-4.5" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/>',
+    plane:'<path d="M3 13l7-2 4-8 2 1-2 7 6 1-1 3-6-1-3 6-2-1 1-6-7-2 1-2z" fill="currentColor" stroke="none"/>',
+    check:'<circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M8 12.5l2.5 2.5L16 9.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>',
+    flag:'<path d="M6 3v18" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M6 4h11l-3 4 3 4H6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>',
+    gear:'<circle cx="12" cy="12" r="3.2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 3v2.4M12 18.6V21M21 12h-2.4M5.4 12H3M18.4 5.6l-1.7 1.7M7.3 16.7l-1.7 1.7M18.4 18.4l-1.7-1.7M7.3 7.3 5.6 5.6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>',
+    alert:'<path d="M12 3 2 20h20L12 3Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><line x1="12" y1="9" x2="12" y2="14" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="12" cy="17" r="1" fill="currentColor" stroke="none"/>'
+  };
+  const ICON_ORDER = ['clipboard','plane','gear','flag','check','alert'];
+
+  /* ============================= STATE ============================= */
+  const STAGE_PALETTE = [
+    {a:'#2A1B6B', b:'#160C3D'},
+    {a:'#C81457', b:'#7E0E3B'},
+    {a:'#0E8C8C', b:'#075C5C'},
+    {a:'#B5530C', b:'#7A3700'},
+    {a:'#5B3DBE', b:'#37247E'},
+    {a:'#0E6BA8', b:'#0A4A75'}
+  ];
+
+  let uidCounter = 1;
+  function uid(prefix){ return prefix + '_' + (uidCounter++) + '_' + Math.random().toString(36).slice(2,6); }
+
+  function defaultState(){
+    return {
+      title:'Fluxograma Operacional',
+      subtitle:'Procedimento padronizado em etapas',
+      stages:[
+        {id:uid('st'), number:'1ª\nETAPA', title:'ETAPA 1', desc:'Descreva esta etapa.', color:STAGE_PALETTE[0], icon:'clipboard', height:240, order:0}
+      ],
+      nodes:[],
+      edges:[]
+    };
+  }
+
+  let state = defaultState();
+  let selection = {type:null, id:null};
+  let connectMode = false;
+  let connecting = null; // {sourceId} while the user is dragging out a new connector
+  let storageOk = true;
+
+  /* ============================= DOM REFS ============================= */
+  const canvasWrapper = document.getElementById('canvas-wrapper');
+  const canvasEl = document.getElementById('canvas');
+  const stagesLayer = document.getElementById('stages-layer');
+  const nodesLayer = document.getElementById('nodes-layer');
+  const edgesSvg = document.getElementById('edges-layer');
+  const edgesGroup = document.getElementById('edges-group');
+  const labelsGroup = document.getElementById('labels-group');
+  const docTitleInput = document.getElementById('doc-title');
+  const docSubtitleInput = document.getElementById('doc-subtitle');
+  const saveText = document.getElementById('save-text');
+
+  docTitleInput.value = state.title;
+  docSubtitleInput.value = state.subtitle;
+
+  /* ============================= PERSISTENCE ============================= */
+  let saveTimer = null;
+  function scheduleSave(){
+    saveText.textContent = 'Salvando…';
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(doSave, 500);
+  }
+  async function doSave(){
+    try{
+      if(window.storage && typeof window.storage.set === 'function'){
+        await window.storage.set('fluxograma-state', JSON.stringify(state), false);
+      }
+      saveText.textContent = 'Salvo';
+    }catch(e){
+      storageOk = false;
+      saveText.textContent = 'Salvo no navegador';
+    }
+  }
+  async function loadSaved(){
+    try{
+      if(window.storage && typeof window.storage.get === 'function'){
+        const res = await window.storage.get('fluxograma-state', false);
+        if(res && res.value){
+          const parsed = JSON.parse(res.value);
+          if(parsed && parsed.nodes && parsed.stages){
+            state = parsed;
+            docTitleInput.value = state.title || 'Fluxograma Operacional';
+            docSubtitleInput.value = state.subtitle || '';
+          }
+        }
+      }
+    }catch(e){ /* no saved data yet, or storage unavailable — keep default */ }
+    renderAll();
+  }
+
+  /* ============================= FLOATING UI (replaces confirm/prompt/alert) ============================= */
+  // Native confirm()/prompt()/alert() dialogs are unreliable inside sandboxed iframes
+  // (this is why "stage delete" silently did nothing before) — these custom popovers
+  // are plain DOM elements, so they always work.
+  function closeFloatingPanel(){
+    const p = document.querySelector('.floating-panel');
+    if(p) p.remove();
+    const b = document.querySelector('.floating-backdrop');
+    if(b) b.remove();
+  }
+  function openFloatingPanel(x, y, build){
+    closeFloatingPanel();
+    const backdrop = document.createElement('div');
+    backdrop.className = 'floating-backdrop';
+    backdrop.addEventListener('pointerdown', closeFloatingPanel);
+    document.body.appendChild(backdrop);
+    const panel = document.createElement('div');
+    panel.className = 'floating-panel';
+    panel.style.left = x+'px';
+    panel.style.top = y+'px';
+    panel.addEventListener('pointerdown', e=>e.stopPropagation());
+    panel.addEventListener('click', e=>e.stopPropagation());
+    build(panel);
+    document.body.appendChild(panel);
+    requestAnimationFrame(()=>{
+      const r = panel.getBoundingClientRect();
+      let nx = x, ny = y;
+      if(r.right > window.innerWidth-10) nx = Math.max(10, window.innerWidth-r.width-10);
+      if(r.bottom > window.innerHeight-10) ny = Math.max(10, window.innerHeight-r.height-10);
+      if(nx < 10) nx = 10;
+      if(ny < 10) ny = 10;
+      panel.style.left = nx+'px';
+      panel.style.top = ny+'px';
+    });
+  }
+  function showConfirmPopover(x, y, message, onConfirm){
+    openFloatingPanel(x, y, panel=>{
+      const msg = document.createElement('div');
+      msg.className = 'fp-msg';
+      msg.textContent = message;
+      panel.appendChild(msg);
+      const row = document.createElement('div');
+      row.className = 'fp-row';
+      const cancel = document.createElement('button');
+      cancel.className = 'fp-cancel'; cancel.textContent = 'Cancelar';
+      cancel.addEventListener('click', closeFloatingPanel);
+      const confirmBtn = document.createElement('button');
+      confirmBtn.className = 'fp-confirm'; confirmBtn.textContent = 'Excluir';
+      confirmBtn.addEventListener('click', ()=>{ closeFloatingPanel(); onConfirm(); });
+      row.appendChild(cancel); row.appendChild(confirmBtn);
+      panel.appendChild(row);
+    });
+  }
+  function showTextPrompt(x, y, label, defaultValue, onSubmit){
+    openFloatingPanel(x, y, panel=>{
+      const lab = document.createElement('div');
+      lab.className = 'fp-label'; lab.textContent = label;
+      panel.appendChild(lab);
+      const input = document.createElement('input');
+      input.type = 'text'; input.value = defaultValue || '';
+      panel.appendChild(input);
+      const row = document.createElement('div');
+      row.className = 'fp-row';
+      const cancel = document.createElement('button');
+      cancel.className = 'fp-cancel'; cancel.textContent = 'Cancelar';
+      cancel.addEventListener('click', closeFloatingPanel);
+      const ok = document.createElement('button');
+      ok.className = 'fp-ok'; ok.textContent = 'OK';
+      const submit = ()=>{ closeFloatingPanel(); onSubmit(input.value); };
+      ok.addEventListener('click', submit);
+      input.addEventListener('keydown', e=>{
+        if(e.key==='Enter'){ e.preventDefault(); submit(); }
+        if(e.key==='Escape'){ closeFloatingPanel(); }
+      });
+      row.appendChild(cancel); row.appendChild(ok);
+      panel.appendChild(row);
+      setTimeout(()=>{ input.focus(); input.select(); }, 20);
+    });
+  }
+  function showToast(message, isError){
+    document.querySelectorAll('.toast').forEach(t=>t.remove());
+    const t = document.createElement('div');
+    t.className = 'toast';
+    t.style.background = isError ? '#D8285A' : '#1C1E33';
+    t.textContent = message;
+    document.body.appendChild(t);
+    setTimeout(()=>{
+      t.style.opacity = '0';
+      setTimeout(()=>t.remove(), 300);
+    }, 2800);
+  }
+
+  /* ============================= LAYOUT HELPERS ============================= */
+  function sortedStages(){
+    return [...state.stages].sort((a,b)=>a.order-b.order);
+  }
+  function relayoutStages(){
+    let top = 20;
+    const gap = 18;
+    sortedStages().forEach(st=>{
+      st.top = top;
+      top += st.height + gap;
+    });
+  }
+  function canvasBounds(){
+    relayoutStages();
+    let maxRight = 1100, maxBottom = 400;
+    state.stages.forEach(st=>{ maxBottom = Math.max(maxBottom, st.top + st.height); });
+    state.nodes.forEach(n=>{
+      maxRight = Math.max(maxRight, n.x + n.w + 80);
+      maxBottom = Math.max(maxBottom, n.y + n.h + 60);
+    });
+    if(state.stages.length){
+      maxBottom = Math.max(maxBottom, sortedStages()[state.stages.length-1].top + sortedStages()[state.stages.length-1].height + 40);
+    }
+    return {w: maxRight, h: maxBottom + 40};
+  }
+  function applyCanvasSize(){
+    const b = canvasBounds();
+    canvasEl.style.width = b.w + 'px';
+    canvasEl.style.height = b.h + 'px';
+    edgesSvg.setAttribute('width', b.w);
+    edgesSvg.setAttribute('height', b.h);
+    edgesSvg.style.width = b.w+'px';
+    edgesSvg.style.height = b.h+'px';
+  }
+
+  function findNode(id){ return state.nodes.find(n=>n.id===id); }
+  function findStage(id){ return state.stages.find(s=>s.id===id); }
+  function nodeStageId(node){
+    // assign to whichever stage band the node currently overlaps vertically
+    const cy = node.y + node.h/2;
+    let best = null, bestDist = Infinity;
+    sortedStages().forEach(st=>{
+      if(cy >= st.top && cy <= st.top + st.height){ best = st.id; }
+      const d = Math.abs(cy - (st.top + st.height/2));
+      if(d < bestDist){ bestDist = d; }
+    });
+    return best || node.stageId;
+  }
+
+  /* ============================= RENDER: STAGES ============================= */
+  function iconSvg(name, extra){
+    return '<svg viewBox="0 0 24 24" '+(extra||'')+'>'+(ICONS[name]||ICONS.clipboard)+'</svg>';
+  }
+
+  function renderStages(){
+    stagesLayer.innerHTML = '';
+    const list = sortedStages();
+    list.forEach((st,idx)=>{
+      const band = document.createElement('div');
+      band.className = 'stage-band';
+      band.style.top = st.top+'px';
+      band.style.height = st.height+'px';
+      band.style.background = 'linear-gradient(180deg, rgba(255,255,255,0) 0%, rgba(255,255,255,0) 100%)';
+      band.dataset.stageId = st.id;
+
+      // light tinted full-width background derived from stage color
+      const tint = document.createElement('div');
+      tint.style.position='absolute'; tint.style.inset='0';
+      tint.style.background = hexToRgba(st.color.a, 0.045);
+      tint.style.borderRadius = '0';
+      band.appendChild(tint);
+
+      const label = document.createElement('div');
+      label.className = 'stage-label';
+      label.style.background = `linear-gradient(165deg, ${st.color.a}, ${st.color.b})`;
+
+      const row1 = document.createElement('div');
+      row1.className = 'row1';
+      const badgeNum = document.createElement('div');
+      badgeNum.className = 'badge-num';
+      badgeNum.innerHTML = (st.number||'').replace('\n','<br>');
+      row1.appendChild(badgeNum);
+      const titleInput = document.createElement('input');
+      titleInput.className = 'stage-title';
+      titleInput.value = st.title;
+      titleInput.addEventListener('input', ()=>{ st.title = titleInput.value; scheduleSave(); });
+      row1.appendChild(titleInput);
+      label.appendChild(row1);
+
+      const iconWrap = document.createElement('div');
+      iconWrap.className = 'icon-wrap';
+      iconWrap.title = 'Clique para trocar o ícone';
+      iconWrap.innerHTML = iconSvg(st.icon, 'fill="none" stroke="white" stroke-width="1.8"');
+      iconWrap.style.color = '#fff';
+      iconWrap.addEventListener('click', ()=>{
+        const i = ICON_ORDER.indexOf(st.icon);
+        st.icon = ICON_ORDER[(i+1)%ICON_ORDER.length];
+        scheduleSave();
+        renderStages();
+      });
+      label.appendChild(iconWrap);
+
+      const descTa = document.createElement('textarea');
+      descTa.className = 'stage-desc';
+      descTa.value = st.desc;
+      descTa.rows = 3;
+      descTa.addEventListener('input', ()=>{ st.desc = descTa.value; scheduleSave(); });
+      label.appendChild(descTa);
+
+      band.appendChild(label);
+
+      // controls: color, move up/down, delete
+      const controls = document.createElement('div');
+      controls.className = 'stage-controls';
+
+      const colorBtn = document.createElement('div');
+      colorBtn.className = 'micro-btn';
+      colorBtn.title = 'Cor da etapa';
+      colorBtn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3" fill="currentColor"/></svg>';
+      const colorInput = document.createElement('input');
+      colorInput.type = 'color'; colorInput.className='stage-color-input';
+      colorInput.value = st.color.a;
+      colorInput.addEventListener('input', ()=>{
+        st.color = {a: colorInput.value, b: shade(colorInput.value, -35)};
+        renderStages();
+        scheduleSave();
+      });
+      colorBtn.addEventListener('click', ()=> colorInput.click());
+      controls.appendChild(colorBtn); controls.appendChild(colorInput);
+
+      if(idx>0){
+        const upBtn = document.createElement('div');
+        upBtn.className='micro-btn'; upBtn.title='Mover etapa para cima';
+        upBtn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="18 15 12 9 6 15"/></svg>';
+        upBtn.addEventListener('click', ()=>{ swapStageOrder(st.id, list[idx-1].id); });
+        controls.appendChild(upBtn);
+      }
+      if(idx<list.length-1){
+        const downBtn = document.createElement('div');
+        downBtn.className='micro-btn'; downBtn.title='Mover etapa para baixo';
+        downBtn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>';
+        downBtn.addEventListener('click', ()=>{ swapStageOrder(st.id, list[idx+1].id); });
+        controls.appendChild(downBtn);
+      }
+      const delBtn = document.createElement('div');
+      delBtn.className='micro-btn'; delBtn.title='Excluir etapa';
+      delBtn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg>';
+      delBtn.addEventListener('click', (e)=>{
+        e.stopPropagation();
+        const r = delBtn.getBoundingClientRect();
+        showConfirmPopover(r.left-180, r.bottom+6, 'Excluir esta etapa? Os cartões dentro dela não serão apagados.', ()=>{
+          state.stages = state.stages.filter(s=>s.id!==st.id);
+          renderAll(); scheduleSave();
+        });
+      });
+      controls.appendChild(delBtn);
+
+      band.appendChild(controls);
+
+      const resizeHandle = document.createElement('div');
+      resizeHandle.className = 'stage-resize-handle';
+      resizeHandle.addEventListener('pointerdown', (e)=> startStageResize(e, st));
+      band.appendChild(resizeHandle);
+
+      stagesLayer.appendChild(band);
+    });
+  }
+
+  function swapStageOrder(idA, idB){
+    const a = findStage(idA), b = findStage(idB);
+    const tmp = a.order; a.order = b.order; b.order = tmp;
+    renderAll(); scheduleSave();
+  }
+
+  function hexToRgba(hex, alpha){
+    const h = hex.replace('#','');
+    const r = parseInt(h.substring(0,2),16), g = parseInt(h.substring(2,4),16), b = parseInt(h.substring(4,6),16);
+    return `rgba(${r},${g},${b},${alpha})`;
+  }
+  function shade(hex, percent){
+    const h = hex.replace('#','');
+    let r = parseInt(h.substring(0,2),16), g = parseInt(h.substring(2,4),16), b = parseInt(h.substring(4,6),16);
+    r = Math.max(0,Math.min(255, Math.round(r + (percent/100)*255)));
+    g = Math.max(0,Math.min(255, Math.round(g + (percent/100)*255)));
+    b = Math.max(0,Math.min(255, Math.round(b + (percent/100)*255)));
+    return '#' + [r,g,b].map(v=>v.toString(16).padStart(2,'0')).join('');
+  }
+
+  /* ============================= STAGE RESIZE ============================= */
+  let stageResizing = null;
+  function startStageResize(e, stage){
+    e.preventDefault(); e.stopPropagation();
+    stageResizing = {stage, startY: e.clientY, startHeight: stage.height};
+    window.addEventListener('pointermove', onStageResizeMove);
+    window.addEventListener('pointerup', onStageResizeUp);
+  }
+  function onStageResizeMove(e){
+    if(!stageResizing) return;
+    const dy = e.clientY - stageResizing.startY;
+    stageResizing.stage.height = Math.max(160, stageResizing.startHeight + dy);
+    renderAll();
+  }
+  function onStageResizeUp(){
+    stageResizing = null;
+    window.removeEventListener('pointermove', onStageResizeMove);
+    window.removeEventListener('pointerup', onStageResizeUp);
+    scheduleSave();
+  }
+
+  /* ============================= RENDER: NODES ============================= */
+  function selectAllText(el){
+    const range = document.createRange();
+    range.selectNodeContents(el);
+    const sel = window.getSelection();
+    sel.removeAllRanges();
+    sel.addRange(range);
+  }
+  // Makes a text element editable on double-click, while leaving single-click+drag
+  // free to move the node (the element only swallows the pointerdown once it's
+  // actually in edit mode).
+  function wireEditableText(el, onCommit){
+    el.contentEditable = false;
+    el.spellcheck = false;
+    el.addEventListener('dblclick', (ev)=>{
+      ev.stopPropagation();
+      el.contentEditable = true;
+      el.focus();
+      selectAllText(el);
+    });
+    el.addEventListener('pointerdown', (ev)=>{
+      if(el.isContentEditable) ev.stopPropagation();
+    });
+    el.addEventListener('blur', ()=>{
+      el.contentEditable = false;
+      onCommit();
+    });
+    el.addEventListener('keydown', (ev)=>{
+      if(ev.key==='Enter'){ ev.preventDefault(); el.blur(); }
+      if(ev.key==='Escape'){ ev.preventDefault(); el.blur(); }
+    });
+  }
+
+  function renderNodes(){
+    nodesLayer.innerHTML = '';
+    state.nodes.forEach(node=>{
+      const el = document.createElement('div');
+      el.className = 'fc-node';
+      el.dataset.type = node.type;
+      el.dataset.id = node.id;
+      el.style.left = node.x+'px';
+      el.style.top = node.y+'px';
+      el.style.width = node.w+'px';
+      el.style.height = node.h+'px';
+      if(selection.type==='node' && selection.id===node.id) el.classList.add('selected');
+
+      if(node.number){
+        const badge = document.createElement('div');
+        badge.className = 'badge';
+        badge.textContent = node.number;
+        el.appendChild(badge);
+      }
+
+      if(node.type === 'process'){
+        const box = document.createElement('div');
+        box.className = 'process-box';
+        const ttl = document.createElement('div');
+        ttl.className = 'ttl';
+        ttl.textContent = node.title;
+        wireEditableText(ttl, ()=>{ node.title = ttl.textContent.trim(); scheduleSave(); });
+        box.appendChild(ttl);
+        const desc = document.createElement('div');
+        desc.className = 'desc';
+        desc.textContent = node.desc;
+        wireEditableText(desc, ()=>{ node.desc = desc.textContent.trim(); scheduleSave(); renderEdges(); });
+        box.appendChild(desc);
+        el.appendChild(box);
+      } else if(node.type === 'decision'){
+        const box = document.createElement('div');
+        box.className = 'decision-box';
+        const diamond = document.createElement('div');
+        diamond.className = 'decision-diamond';
+        box.appendChild(diamond);
+        const content = document.createElement('div');
+        content.className = 'decision-content';
+        const ttl = document.createElement('div');
+        ttl.className = 'ttl';
+        ttl.textContent = node.title;
+        wireEditableText(ttl, ()=>{ node.title = ttl.textContent.trim(); scheduleSave(); });
+        content.appendChild(ttl);
+        box.appendChild(content);
+        el.appendChild(box);
+      } else { // terminal
+        const box = document.createElement('div');
+        box.className = 'terminal-box';
+        box.textContent = node.title;
+        wireEditableText(box, ()=>{ node.title = box.textContent.trim(); scheduleSave(); });
+        el.appendChild(box);
+      }
+
+      if(selection.type==='node' && selection.id===node.id){
+        el.appendChild(buildNodeToolbar(node));
+      }
+
+      ['top','right','bottom','left'].forEach(side=>{
+        const h = document.createElement('div');
+        h.className = 'conn-handle ' + side;
+        h.dataset.side = side;
+        h.addEventListener('pointerdown', (e)=>{
+          e.stopPropagation();
+          if(!connectMode) return;
+          startConnectionDrag(e, node, side);
+        });
+        el.appendChild(h);
+      });
+
+      el.addEventListener('pointerdown', (e)=> onNodePointerDown(e, node));
+      el.addEventListener('click', (e)=>{ e.stopPropagation(); onNodeClick(node); });
+
+      nodesLayer.appendChild(el);
+    });
+  }
+
+  function buildNodeToolbar(node){
+    const tb = document.createElement('div');
+    tb.className = 'node-toolbar';
+    tb.addEventListener('pointerdown', e=>e.stopPropagation());
+    tb.addEventListener('click', e=>e.stopPropagation());
+
+    const dupBtn = document.createElement('button');
+    dupBtn.title='Duplicar';
+    dupBtn.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>';
+    dupBtn.addEventListener('click', ()=> duplicateNode(node.id));
+    tb.appendChild(dupBtn);
+
+    const numBtn = document.createElement('button');
+    numBtn.title='Editar número';
+    numBtn.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="9" y1="3" x2="9" y2="21"/><line x1="15" y1="3" x2="15" y2="21"/><line x1="4" y1="9" x2="20" y2="9"/><line x1="4" y1="15" x2="20" y2="15"/></svg>';
+    numBtn.addEventListener('click', (e)=>{
+      e.stopPropagation();
+      const r = numBtn.getBoundingClientRect();
+      showTextPrompt(r.left, r.bottom+8, 'Número/etiqueta deste passo (ex: 01):', node.number||'', (v)=>{
+        node.number = v; renderNodes(); scheduleSave();
+      });
+    });
+    tb.appendChild(numBtn);
+
+    const colorInput = document.createElement('input');
+    colorInput.type='color'; colorInput.title='Cor de destaque';
+    colorInput.value = node.accent || '#262F8F';
+    colorInput.addEventListener('input', ()=>{
+      node.accent = colorInput.value;
+      const elBox = nodesLayer.querySelector(`[data-id="${node.id}"] .process-box`);
+      if(elBox) elBox.style.borderLeftColor = colorInput.value;
+      const badgeEl = nodesLayer.querySelector(`[data-id="${node.id}"] .badge`);
+      if(badgeEl) badgeEl.style.background = `linear-gradient(135deg, ${colorInput.value}, ${shade(colorInput.value,-30)})`;
+      const diamondEl = nodesLayer.querySelector(`[data-id="${node.id}"] .decision-diamond`);
+      if(diamondEl) diamondEl.style.background = `linear-gradient(135deg, ${colorInput.value}, ${shade(colorInput.value,-30)})`;
+      const terminalEl = nodesLayer.querySelector(`[data-id="${node.id}"] .terminal-box`);
+      if(terminalEl) terminalEl.style.background = `linear-gradient(135deg, ${colorInput.value}, ${shade(colorInput.value,-30)})`;
+      scheduleSave();
+    });
+    tb.appendChild(colorInput);
+
+    const delBtn = document.createElement('button');
+    delBtn.className='del'; delBtn.title='Excluir';
+    delBtn.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg>';
+    delBtn.addEventListener('click', ()=> deleteNode(node.id));
+    tb.appendChild(delBtn);
+
+    return tb;
+  }
+
+  // apply persisted accent color on render
+  function applyNodeAccents(){
+    state.nodes.forEach(node=>{
+      if(!node.accent) return;
+      const elBox = nodesLayer.querySelector(`[data-id="${node.id}"] .process-box`);
+      if(elBox) elBox.style.borderLeftColor = node.accent;
+      const badgeEl = nodesLayer.querySelector(`[data-id="${node.id}"] .badge`);
+      if(badgeEl) badgeEl.style.background = `linear-gradient(135deg, ${node.accent}, ${shade(node.accent,-30)})`;
+      const diamondEl = nodesLayer.querySelector(`[data-id="${node.id}"] .decision-diamond`);
+      if(diamondEl) diamondEl.style.background = `linear-gradient(135deg, ${node.accent}, ${shade(node.accent,-30)})`;
+      const terminalEl = nodesLayer.querySelector(`[data-id="${node.id}"] .terminal-box`);
+      if(terminalEl) terminalEl.style.background = `linear-gradient(135deg, ${node.accent}, ${shade(node.accent,-30)})`;
+    });
+  }
+
+  /* ============================= NODE INTERACTION ============================= */
+  let dragging = null;
+  function onNodePointerDown(e, node){
+    if(e.target.isContentEditable) return;
+    e.stopPropagation();
+    if(connectMode){
+      const pt = clientToCanvasPoint(e.clientX, e.clientY);
+      startConnectionDrag(e, node, nearestSideToPoint(node, pt));
+      return;
+    }
+    dragging = {
+      node,
+      startX: e.clientX, startY: e.clientY,
+      origX: node.x, origY: node.y,
+      moved:false
+    };
+    el_setPointerCapture(e);
+    window.addEventListener('pointermove', onNodeDragMove);
+    window.addEventListener('pointerup', onNodeDragUp);
+  }
+  function el_setPointerCapture(e){
+    try{ e.target.setPointerCapture(e.pointerId); }catch(err){}
+  }
+  function onNodeDragMove(e){
+    if(!dragging) return;
+    const dx = e.clientX - dragging.startX;
+    const dy = e.clientY - dragging.startY;
+    if(Math.abs(dx)>2 || Math.abs(dy)>2) dragging.moved = true;
+    dragging.node.x = Math.max(0, dragging.origX + dx);
+    dragging.node.y = Math.max(0, dragging.origY + dy);
+    const elNode = nodesLayer.querySelector(`[data-id="${dragging.node.id}"]`);
+    if(elNode){ elNode.style.left = dragging.node.x+'px'; elNode.style.top = dragging.node.y+'px'; }
+    renderEdges();
+    applyCanvasSize();
+  }
+  function onNodeDragUp(){
+    window.removeEventListener('pointermove', onNodeDragMove);
+    window.removeEventListener('pointerup', onNodeDragUp);
+    if(dragging){
+      dragging.node.stageId = nodeStageId(dragging.node);
+      if(dragging.moved) scheduleSave();
+    }
+    dragging = null;
+  }
+
+  function onNodeClick(node){
+    if(connectMode) return; // connecting is handled by drag, see startConnectionDrag
+    if(dragging && dragging.moved) return;
+    if(selection.type==='node' && selection.id===node.id) return; // already selected — re-rendering here would wipe out an in-progress double-click/edit
+    selection = {type:'node', id:node.id};
+    renderNodes();
+  }
+
+  /* ---- drag-to-connect (Miro-style): mousedown on a node/handle in "Conectar" mode,
+     drag a live line to the target, release to create the connection. The side is
+     locked in at the start (and at drop) instead of being recomputed afterwards,
+     so the connector always leaves/enters from the exact spot the user grabbed. ---- */
+  function clientToCanvasPoint(clientX, clientY){
+    const rect = canvasEl.getBoundingClientRect();
+    const scaleX = canvasEl.offsetWidth / rect.width || 1;
+    const scaleY = canvasEl.offsetHeight / rect.height || 1;
+    return {x:(clientX-rect.left)*scaleX, y:(clientY-rect.top)*scaleY};
+  }
+  function startConnectionDrag(e, node, side){
+    connecting = {sourceId: node.id, sourceSide: side};
+    const nodeEl = nodesLayer.querySelector(`[data-id="${node.id}"]`);
+    if(nodeEl) nodeEl.classList.add('connect-source');
+    try{ e.target.setPointerCapture(e.pointerId); }catch(err){}
+    const pt = clientToCanvasPoint(e.clientX, e.clientY);
+    drawTempEdge(node, side, pt);
+    window.addEventListener('pointermove', onConnectMove);
+    window.addEventListener('pointerup', onConnectUp);
+  }
+  function onConnectMove(e){
+    if(!connecting) return;
+    const source = findNode(connecting.sourceId);
+    const pt = clientToCanvasPoint(e.clientX, e.clientY);
+    drawTempEdge(source, connecting.sourceSide, pt);
+    const underEl = document.elementFromPoint(e.clientX, e.clientY);
+    const targetNodeEl = underEl && underEl.closest && underEl.closest('.fc-node');
+    clearConnectHover();
+    if(targetNodeEl && targetNodeEl.dataset.id !== connecting.sourceId){
+      targetNodeEl.classList.add('connect-target-hover');
+    }
+  }
+  function clearConnectHover(){
+    nodesLayer.querySelectorAll('.connect-target-hover').forEach(el=>el.classList.remove('connect-target-hover'));
+  }
+  function onConnectUp(e){
+    window.removeEventListener('pointermove', onConnectMove);
+    window.removeEventListener('pointerup', onConnectUp);
+    removeTempEdge();
+    clearConnectHover();
+    if(connecting){
+      const sourceEl = nodesLayer.querySelector(`[data-id="${connecting.sourceId}"]`);
+      if(sourceEl) sourceEl.classList.remove('connect-source');
+      const underEl = document.elementFromPoint(e.clientX, e.clientY);
+      const handleEl = underEl && underEl.closest && underEl.closest('.conn-handle');
+      const targetNodeEl = underEl && underEl.closest && underEl.closest('.fc-node');
+      if(targetNodeEl){
+        const targetId = targetNodeEl.dataset.id;
+        if(targetId !== connecting.sourceId){
+          let toSide;
+          if(handleEl && handleEl.closest('.fc-node')===targetNodeEl){
+            toSide = handleEl.dataset.side;
+          } else {
+            const target = findNode(targetId);
+            const pt = clientToCanvasPoint(e.clientX, e.clientY);
+            toSide = nearestSideToPoint(target, pt);
+          }
+          addEdge(connecting.sourceId, targetId, connecting.sourceSide, toSide);
+        }
+      }
+    }
+    connecting = null;
+  }
+  function drawTempEdge(sourceNode, side, pt){
+    let path = document.getElementById('temp-connect-path');
+    if(!path){
+      path = document.createElementNS('http://www.w3.org/2000/svg','path');
+      path.id = 'temp-connect-path';
+      path.setAttribute('class','edge-path');
+      path.setAttribute('stroke', '#3D4FD9');
+      path.setAttribute('stroke-width', '2.5');
+      path.setAttribute('stroke-dasharray','6,5');
+      path.setAttribute('marker-end','url(#arrow-selected)');
+      edgesSvg.appendChild(path);
+    }
+    const p1 = anchorPoint(sourceNode, side);
+    const pts = buildPreviewPath(p1, side, pt);
+    path.setAttribute('d', 'M ' + pts.map(p=>`${p.x},${p.y}`).join(' L '));
+  }
+  function removeTempEdge(){
+    const path = document.getElementById('temp-connect-path');
+    if(path) path.remove();
+  }
+
+  function deleteNode(id){
+    state.nodes = state.nodes.filter(n=>n.id!==id);
+    state.edges = state.edges.filter(ed=>ed.from!==id && ed.to!==id);
+    if(selection.id===id) selection = {type:null,id:null};
+    renderAll(); scheduleSave();
+  }
+  function duplicateNode(id){
+    const n = findNode(id);
+    if(!n) return;
+    const copy = Object.assign({}, n, {id: uid('node'), x: n.x+24, y: n.y+24});
+    state.nodes.push(copy);
+    selection = {type:'node', id:copy.id};
+    renderAll(); scheduleSave();
+  }
+
+  /* ============================= EDGES ============================= */
+  function addEdge(fromId, toId, fromSide, toSide){
+    if(fromId===toId) return;
+    const exists = state.edges.some(e=>e.from===fromId && e.to===toId);
+    if(exists) return;
+    state.edges.push({id:uid('edge'), from:fromId, to:toId, label:'', kind:'default', fromSide, toSide});
+    selection = {type:null, id:null};
+    renderEdges();
+    scheduleSave();
+  }
+  function deleteEdge(id){
+    state.edges = state.edges.filter(e=>e.id!==id);
+    if(selection.type==='edge' && selection.id===id) selection={type:null,id:null};
+    renderEdges();
+    scheduleSave();
+  }
+
+  const SIDE_NORMAL = {top:{x:0,y:-1}, bottom:{x:0,y:1}, left:{x:-1,y:0}, right:{x:1,y:0}};
+  const STUB = 28;
+
+  function anchorPoint(node, side){
+    const x=node.x, y=node.y, w=node.w, h=node.h;
+    switch(side){
+      case 'top': return {x:x+w/2, y:y};
+      case 'bottom': return {x:x+w/2, y:y+h};
+      case 'left': return {x:x, y:y+h/2};
+      case 'right': return {x:x+w, y:y+h/2};
+    }
+  }
+  // Which side of `node` is closest to an arbitrary canvas point — used when the
+  // user drops a connector somewhere on a node rather than exactly on a handle.
+  function nearestSideToPoint(node, pt){
+    const cx = node.x+node.w/2, cy = node.y+node.h/2;
+    const dx = pt.x-cx, dy = pt.y-cy;
+    const rx = dx/((node.w/2)||1), ry = dy/((node.h/2)||1);
+    if(Math.abs(rx) > Math.abs(ry)) return rx>=0 ? 'right' : 'left';
+    return ry>=0 ? 'bottom' : 'top';
+  }
+  function autoSides(a,b){
+    const dx=(b.x+b.w/2)-(a.x+a.w/2), dy=(b.y+b.h/2)-(a.y+a.h/2);
+    if(Math.abs(dx) >= Math.abs(dy)) return {from: dx>=0?'right':'left', to: dx>=0?'left':'right'};
+    return {from: dy>=0?'bottom':'top', to: dy>=0?'top':'bottom'};
+  }
+  function dedupePoints(pts){
+    return pts.filter((p,i)=> i===0 || Math.abs(p.x-pts[i-1].x)>0.5 || Math.abs(p.y-pts[i-1].y)>0.5);
+  }
+  // Orthogonal connector between two fixed anchor points/sides: each end pokes
+  // straight "out" of its box first (respecting the side it was anchored to),
+  // then a right-angle path joins the two stubs — this is what keeps a
+  // connection glued to the exact side it was drawn from.
+  function buildOrthogonalPath(p1, side1, p2, side2){
+    const n1 = SIDE_NORMAL[side1], n2 = SIDE_NORMAL[side2];
+    const s1 = {x:p1.x+n1.x*STUB, y:p1.y+n1.y*STUB};
+    const s2 = {x:p2.x+n2.x*STUB, y:p2.y+n2.y*STUB};
+    const horiz1 = n1.x!==0, horiz2 = n2.x!==0;
+    let mid;
+    if(horiz1 && horiz2){
+      const midX = (s1.x+s2.x)/2;
+      mid = [{x:midX,y:s1.y},{x:midX,y:s2.y}];
+    } else if(!horiz1 && !horiz2){
+      const midY = (s1.y+s2.y)/2;
+      mid = [{x:s1.x,y:midY},{x:s2.x,y:midY}];
+    } else if(horiz1){
+      mid = [{x:s2.x,y:s1.y}];
+    } else {
+      mid = [{x:s1.x,y:s2.y}];
+    }
+    return dedupePoints([p1, s1, ...mid, s2, p2]);
+  }
+  // Simpler routing used only for the live preview line while dragging (the
+  // target end is just the mouse position, not a real box with a side).
+  function buildPreviewPath(p1, side1, p2){
+    const n1 = SIDE_NORMAL[side1];
+    const s1 = {x:p1.x+n1.x*STUB, y:p1.y+n1.y*STUB};
+    const mid = n1.x!==0 ? [{x:p2.x,y:s1.y}] : [{x:s1.x,y:p2.y}];
+    return dedupePoints([p1, s1, ...mid, p2]);
+  }
+  function midpointOfPath(pts){
+    if(pts.length<2) return pts[0]||{x:0,y:0};
+    const i = Math.floor((pts.length-1)/2);
+    const a = pts[i], b = pts[i+1] || a;
+    return {x:(a.x+b.x)/2, y:(a.y+b.y)/2};
+  }
+  function routeEdge(a, b, edge){
+    let fromSide = edge && edge.fromSide, toSide = edge && edge.toSide;
+    if(!fromSide || !toSide){
+      const auto = autoSides(a,b);
+      fromSide = fromSide || auto.from;
+      toSide = toSide || auto.to;
+    }
+    const p1 = anchorPoint(a, fromSide);
+    const p2 = anchorPoint(b, toSide);
+    const pts = buildOrthogonalPath(p1, fromSide, p2, toSide);
+    const d = 'M ' + pts.map(p=>`${p.x},${p.y}`).join(' L ');
+    return {d, labelPoint: midpointOfPath(pts)};
+  }
+
+  function edgeColor(kind, isSelected){
+    if(kind==='sim') return '#1F9D55';
+    if(kind==='nao') return '#D8285A';
+    return isSelected ? '#3D4FD9' : '#9296BA';
+  }
+  function edgeMarker(kind, isSelected){
+    if(kind==='sim') return 'url(#arrow-sim)';
+    if(kind==='nao') return 'url(#arrow-nao)';
+    return isSelected ? 'url(#arrow-selected)' : 'url(#arrow-default)';
+  }
+
+  function renderEdges(){
+    edgesGroup.innerHTML = '';
+    labelsGroup.innerHTML = '';
+    state.edges.forEach(edge=>{
+      const a = findNode(edge.from), b = findNode(edge.to);
+      if(!a || !b) return;
+      const {d, labelPoint} = routeEdge(a,b,edge);
+      const isSelected = selection.type==='edge' && selection.id===edge.id;
+
+      const hit = document.createElementNS('http://www.w3.org/2000/svg','path');
+      hit.setAttribute('d', d);
+      hit.setAttribute('class','edge-hit');
+      hit.addEventListener('click', (e)=>{ e.stopPropagation(); selection={type:'edge', id:edge.id}; renderEdges(); });
+      edgesGroup.appendChild(hit);
+
+      const path = document.createElementNS('http://www.w3.org/2000/svg','path');
+      path.setAttribute('d', d);
+      path.setAttribute('class', 'edge-path'+(isSelected?' selected':''));
+      const isDashed = edge.kind==='nao';
+      path.setAttribute('stroke', edgeColor(edge.kind, isSelected));
+      if(isDashed) path.setAttribute('stroke-dasharray','5,4');
+      path.setAttribute('marker-end', edgeMarker(edge.kind, isSelected));
+      edgesGroup.appendChild(path);
+
+      if(edge.label){
+        const fo = document.createElementNS('http://www.w3.org/2000/svg','foreignObject');
+        fo.setAttribute('class','edge-label-fo');
+        const lw=66, lh=22;
+        fo.setAttribute('x', labelPoint.x - lw/2);
+        fo.setAttribute('y', labelPoint.y - lh/2);
+        fo.setAttribute('width', lw);
+        fo.setAttribute('height', lh);
+        const div = document.createElement('div');
+        div.style.display='flex'; div.style.justifyContent='center';
+        const span = document.createElement('span');
+        span.className = 'edge-label ' + (edge.kind==='sim'?'sim':edge.kind==='nao'?'nao':'');
+        span.textContent = edge.label;
+        div.appendChild(span);
+        fo.appendChild(div);
+        labelsGroup.appendChild(fo);
+      }
+
+      if(isSelected){
+        edgesGroup.appendChild(buildEdgeToolbarMarker(edge, labelPoint));
+      }
+    });
+  }
+
+  function buildEdgeToolbarMarker(edge, point){
+    // render as HTML overlay instead of svg for easier interaction
+    let tb = document.getElementById('edge-toolbar-floating');
+    if(tb) tb.remove();
+    tb = document.createElement('div');
+    tb.id = 'edge-toolbar-floating';
+    tb.className = 'edge-toolbar';
+    tb.style.left = point.x+'px';
+    tb.style.top = (point.y-26)+'px';
+    tb.addEventListener('pointerdown', e=>e.stopPropagation());
+    tb.addEventListener('click', e=>e.stopPropagation());
+
+    const simBtn = document.createElement('button'); simBtn.className='sim'; simBtn.textContent='Sim';
+    simBtn.addEventListener('click', ()=>{ edge.label='Sim'; edge.kind='sim'; renderEdges(); scheduleSave(); });
+    const naoBtn = document.createElement('button'); naoBtn.className='nao'; naoBtn.textContent='Não';
+    naoBtn.addEventListener('click', ()=>{ edge.label='Não'; edge.kind='nao'; renderEdges(); scheduleSave(); });
+    const customBtn = document.createElement('button'); customBtn.textContent='Rótulo…';
+    customBtn.addEventListener('click', (e)=>{
+      e.stopPropagation();
+      const r = customBtn.getBoundingClientRect();
+      showTextPrompt(r.left, r.bottom+8, 'Texto da seta:', edge.label||'', (v)=>{
+        edge.label=v; edge.kind = v? (edge.kind==='sim'||edge.kind==='nao'?edge.kind:'default') : 'default'; renderEdges(); scheduleSave();
+      });
+    });
+    const clearBtn = document.createElement('button'); clearBtn.textContent='Limpar';
+    clearBtn.addEventListener('click', ()=>{ edge.label=''; edge.kind='default'; renderEdges(); scheduleSave(); });
+    const sep = document.createElement('div'); sep.className='sep';
+    const delBtn = document.createElement('button'); delBtn.className='del'; delBtn.textContent='Excluir';
+    delBtn.addEventListener('click', ()=>{ deleteEdge(edge.id); document.getElementById('edge-toolbar-floating')?.remove(); });
+
+    tb.appendChild(simBtn); tb.appendChild(naoBtn); tb.appendChild(customBtn); tb.appendChild(clearBtn);
+    tb.appendChild(sep); tb.appendChild(delBtn);
+
+    // we append into canvas (HTML layer) not svg
+    canvasEl.appendChild(tb);
+    return document.createComment('edge-toolbar-in-html-layer');
+  }
+
+  /* ============================= ADD ENTITIES ============================= */
+  function viewportCenterCanvasPoint(){
+    const wrap = canvasWrapper;
+    const x = wrap.scrollLeft + wrap.clientWidth/2 - 100;
+    const y = wrap.scrollTop + wrap.clientHeight/2 - 60;
+    return {x:Math.max(20,x), y:Math.max(20,y)};
+  }
+
+  function addStage(){
+    const idx = state.stages.length;
+    const pal = STAGE_PALETTE[idx % STAGE_PALETTE.length];
+    const st = {
+      id: uid('st'),
+      number: (idx+1)+'ª\nETAPA',
+      title: 'NOVA ETAPA',
+      desc: 'Descreva o objetivo desta etapa.',
+      color: pal,
+      icon: ICON_ORDER[idx % ICON_ORDER.length],
+      height: 240,
+      order: idx
+    };
+    state.stages.push(st);
+    renderAll(); scheduleSave();
+    canvasWrapper.scrollTo({top: canvasEl.offsetHeight, behavior:'smooth'});
+  }
+
+  function addNode(type){
+    const p = viewportCenterCanvasPoint();
+    const base = {id: uid('node'), type, x:p.x, y:p.y, stageId: state.stages[0]?state.stages[0].id:null};
+    let node;
+    if(type==='process'){
+      node = Object.assign(base, {w:200, h:118, number:String(state.nodes.filter(n=>n.type==='process').length+1).padStart(2,'0'), title:'Novo passo', desc:'Descreva esta etapa do processo.'});
+    } else if(type==='decision'){
+      node = Object.assign(base, {w:150, h:150, number:'', title:'Pergunta?', desc:''});
+    } else {
+      node = Object.assign(base, {w:150, h:64, number:'', title:'Rótulo', desc:''});
+    }
+    node.stageId = nodeStageId(node);
+    state.nodes.push(node);
+    selection = {type:'node', id:node.id};
+    renderAll(); scheduleSave();
+  }
+
+  /* ============================= SELECTION / TOOLBAR ============================= */
+  function deselectAll(){
+    selection = {type:null, id:null};
+    const tb = document.getElementById('edge-toolbar-floating');
+    if(tb) tb.remove();
+    renderAll();
+  }
+  canvasEl.addEventListener('pointerdown', (e)=>{
+    if(e.target===canvasEl || e.target===nodesLayer || e.target===stagesLayer || e.target.id==='edges-layer'){
+      deselectAll();
+    }
+  });
+
+  document.getElementById('del-selected').addEventListener('click', ()=>{
+    if(selection.type==='node') deleteNode(selection.id);
+    else if(selection.type==='edge') deleteEdge(selection.id);
+  });
+  document.getElementById('dup-selected').addEventListener('click', ()=>{
+    if(selection.type==='node') duplicateNode(selection.id);
+  });
+
+  document.addEventListener('keydown', (e)=>{
+    if(e.key==='Delete' || e.key==='Backspace'){
+      const tag = (document.activeElement && document.activeElement.tagName) || '';
+      const editable = document.activeElement && document.activeElement.isContentEditable;
+      if(editable || tag==='INPUT' || tag==='TEXTAREA') return;
+      if(selection.type==='node'){ deleteNode(selection.id); e.preventDefault(); }
+      else if(selection.type==='edge'){ deleteEdge(selection.id); e.preventDefault(); }
+    }
+    if(e.key==='Escape'){ deselectAll(); }
+  });
+
+  /* ============================= TOOLBAR BUTTONS ============================= */
+  document.getElementById('add-stage').addEventListener('click', addStage);
+  document.getElementById('add-process').addEventListener('click', ()=>addNode('process'));
+  document.getElementById('add-decision').addEventListener('click', ()=>addNode('decision'));
+  document.getElementById('add-terminal').addEventListener('click', ()=>addNode('terminal'));
+
+  const connectBtn = document.getElementById('toggle-connect');
+  connectBtn.addEventListener('click', ()=>{
+    connectMode = !connectMode;
+    connecting = null;
+    connectBtn.classList.toggle('connect-on', connectMode);
+    document.body.classList.toggle('connect-mode', connectMode);
+    canvasWrapper.style.cursor = connectMode ? 'crosshair' : '';
+    renderNodes();
+  });
+
+  docTitleInput.addEventListener('input', ()=>{ state.title = docTitleInput.value; scheduleSave(); });
+  docSubtitleInput.addEventListener('input', ()=>{ state.subtitle = docSubtitleInput.value; scheduleSave(); });
+
+  /* ============================= EXPORT / IMPORT ============================= */
+  document.getElementById('btn-export-json').addEventListener('click', ()=>{
+    const blob = new Blob([JSON.stringify(state, null, 2)], {type:'application/json'});
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = (state.title||'fluxograma').replace(/[^\w\-]+/g,'_') + '.json';
+    document.body.appendChild(a); a.click(); a.remove();
+    URL.revokeObjectURL(url);
+  });
+
+  document.getElementById('btn-import').addEventListener('click', ()=>{
+    document.getElementById('file-input').click();
+  });
+  document.getElementById('file-input').addEventListener('change', (e)=>{
+    const file = e.target.files[0];
+    if(!file) return;
+    const reader = new FileReader();
+    reader.onload = ()=>{
+      try{
+        const parsed = JSON.parse(reader.result);
+        if(!parsed.nodes || !parsed.stages) throw new Error('formato inválido');
+        state = parsed;
+        selection = {type:null,id:null};
+        docTitleInput.value = state.title || '';
+        docSubtitleInput.value = state.subtitle || '';
+        renderAll(); scheduleSave();
+      }catch(err){
+        showToast('Não foi possível abrir este arquivo. Verifique se é um JSON exportado por este app.', true);
+      }
+    };
+    reader.readAsText(file);
+    e.target.value = '';
+  });
+
+  document.getElementById('btn-export-png').addEventListener('click', async ()=>{
+    const btn = document.getElementById('btn-export-png');
+    const original = btn.innerHTML;
+    btn.innerHTML = 'Gerando…';
+    deselectAll();
+    await new Promise(r=>setTimeout(r,50));
+    try{
+      const canvasShot = await html2canvas(canvasEl, {backgroundColor:'#F8F9FD', scale:2});
+      const link = document.createElement('a');
+      link.download = (state.title||'fluxograma').replace(/[^\w\-]+/g,'_') + '.png';
+      link.href = canvasShot.toDataURL('image/png');
+      link.click();
+    }catch(err){
+      showToast('Não foi possível exportar a imagem. Tente novamente.', true);
+    }
+    btn.innerHTML = original;
+  });
+
+  document.getElementById('btn-clear').addEventListener('click', (e)=>{
+    const r = e.currentTarget.getBoundingClientRect();
+    showConfirmPopover(Math.max(10, r.right-260), r.bottom+8, 'Isso vai apagar todo o fluxograma atual. Deseja continuar?', ()=>{
+      state = {
+        title:'Novo fluxograma', subtitle:'',
+        stages:[{id:uid('st'), number:'1ª\nETAPA', title:'ETAPA 1', desc:'Descreva esta etapa.', color:STAGE_PALETTE[0], icon:'clipboard', height:240, order:0}],
+        nodes:[], edges:[]
+      };
+      docTitleInput.value = state.title; docSubtitleInput.value = state.subtitle;
+      selection = {type:null,id:null};
+      renderAll(); scheduleSave();
+    });
+  });
+
+  /* ============================= RENDER ALL ============================= */
+  function renderAll(){
+    relayoutStages();
+    renderStages();
+    renderNodes();
+    applyNodeAccents();
+    applyCanvasSize();
+    renderEdges();
+  }
+
+  loadSaved();
+})();
+</script>
+</body>
+</html>
